@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WG Putzplan</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #fafaf9;
+    --surface: #ffffff;
+    --surface2: #f4f3f0;
+    --border: rgba(0,0,0,0.1);
+    --border-strong: rgba(0,0,0,0.2);
+    --text: #1a1a18;
+    --text2: #6b6b67;
+    --text3: #a0a09c;
+    --accent: #1a1a18;
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 14px; line-height: 1.5; }
+  .container { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+  .top-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
+  .app-title { font-size: 22px; font-weight: 600; letter-spacing: -0.3px; }
+  .app-sub { font-size: 13px; color: var(--text2); margin-top: 2px; }
+  .main-grid { display: grid; grid-template-columns: 1fr 240px; gap: 20px; align-items: start; }
+  @media(max-width:700px){ .main-grid { grid-template-columns: 1fr; } }
+
+  /* Sync */
+  .sync-bar { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text2); }
+  .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text3); flex-shrink: 0; }
+  .sync-dot.ok { background: #2ecc71; }
+  .sync-dot.err { background: #e74c3c; }
+  .sync-dot.loading { background: #f39c12; animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  .sync-refresh { background: none; border: none; color: var(--text3); cursor: pointer; font-size: 12px; padding: 0; margin-left: 4px; }
+  .sync-refresh:hover { color: var(--text); }
+
+  /* Person Picker */
+  .person-picker { display: flex; gap: 6px; margin-bottom: 18px; flex-wrap: wrap; align-items: center; }
+  .person-picker label { font-size: 12px; color: var(--text2); margin-right: 2px; }
+  .person-btn { padding: 5px 13px; border-radius: 20px; border: 1.5px solid var(--border); font-size: 13px; font-weight: 500; cursor: pointer; background: var(--surface); color: var(--text2); transition: all 0.15s; }
+  .person-btn:hover { border-color: var(--border-strong); color: var(--text); }
+  .p-luis  { background: #e8f0fb; color: #1a3f8a; border-color: #2e63d4 !important; }
+  .p-marg  { background: #e4f5ee; color: #0a5233; border-color: #1a8a57 !important; }
+  .p-van   { background: #fef3e2; color: #7c4a00; border-color: #d4830a !important; }
+
+  /* Controls */
+  .controls { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
+  .week-nav { display: flex; align-items: center; gap: 6px; }
+  .week-btn { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); width: 30px; height: 30px; cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center; color: var(--text); }
+  .week-btn:hover { background: var(--surface2); }
+  .week-label { font-size: 13px; color: var(--text2); min-width: 140px; text-align: center; }
+  .mode-toggle { display: flex; background: var(--surface2); border-radius: var(--radius-sm); padding: 3px; gap: 2px; }
+  .mode-btn { padding: 4px 11px; border-radius: calc(var(--radius-sm) - 2px); border: none; font-size: 12px; cursor: pointer; background: none; color: var(--text2); }
+  .mode-btn.active { background: var(--surface); color: var(--text); font-weight: 500; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+
+  /* Summary */
+  .summary { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-bottom: 18px; }
+  .sum-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; text-align: center; }
+  .sum-card .num { font-size: 22px; font-weight: 600; letter-spacing: -0.5px; }
+  .sum-card .lbl { font-size: 11px; color: var(--text2); margin-top: 1px; }
+  .prog-track { height: 3px; background: var(--surface2); border-radius: 2px; margin-top: 8px; overflow: hidden; }
+  .prog-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.4s ease; }
+
+  /* Rotation banner */
+  .rotation-banner { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 14px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .rot-chip { font-size: 12px; padding: 3px 10px; border-radius: 12px; border: 1px solid; }
+
+  /* Area headers */
+  .section-group-label { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text2); margin: 16px 0 6px; }
+  .area-header { display: flex; align-items: center; justify-content: space-between; padding: 7px 12px; border-radius: var(--radius-sm); margin-bottom: 3px; font-size: 13px; font-weight: 600; }
+  .area-kueche { background: #fef3e2; color: #7c4a00; }
+  .area-bad    { background: #e4f5ee; color: #0a5233; }
+  .area-flur   { background: #e8f0fb; color: #1a3f8a; }
+  .area-allg   { background: #f0eeff; color: #3d2da0; }
+  .area-person { font-size: 11px; font-weight: 400; opacity: 0.8; }
+
+  /* Tasks */
+  .task { display: flex; align-items: flex-start; gap: 10px; padding: 9px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); margin-bottom: 3px; background: var(--surface); cursor: pointer; transition: background 0.1s; user-select: none; }
+  .task:hover { background: var(--surface2); }
+  .task.done { opacity: 0.4; }
+  .task.done .task-name { text-decoration: line-through; }
+  .checkbox { width: 17px; height: 17px; border-radius: 4px; border: 1.5px solid var(--border-strong); flex-shrink: 0; margin-top: 1px; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+  .checkbox.checked { background: var(--accent); border-color: var(--accent); }
+  .checkbox.checked::after { content: '✓'; color: white; font-size: 10px; font-weight: 700; }
+  .task-name { font-size: 13px; line-height: 1.35; }
+  .task-comment { font-size: 11px; color: var(--text2); margin-top: 2px; }
+  .freq-pill { display: inline-block; font-size: 10px; padding: 1px 7px; border-radius: 10px; background: var(--surface2); color: var(--text2); margin-left: 5px; vertical-align: middle; }
+
+  /* Special block */
+  .special-wrap { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 4px; }
+  .special-hdr { display: flex; align-items: center; justify-content: space-between; padding: 9px 14px; background: var(--surface2); cursor: pointer; border-bottom: 1px solid var(--border); }
+  .special-hdr-left { font-size: 13px; font-weight: 600; }
+  .special-hdr-right { font-size: 12px; color: var(--text2); }
+  .special-body { padding: 10px; }
+  .special-empty { font-size: 12px; color: var(--text3); text-align: center; padding: 10px 0 4px; }
+
+  /* Log panel */
+  .log-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; position: sticky; top: 20px; }
+  .log-panel-hdr { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  .log-panel-hdr span { font-size: 13px; font-weight: 600; }
+  .log-clear { font-size: 11px; color: var(--text3); cursor: pointer; background: none; border: none; }
+  .log-clear:hover { color: var(--text); }
+  .log-body { max-height: 480px; overflow-y: auto; padding: 8px; }
+  .log-entry { padding: 7px 9px; border-radius: var(--radius-sm); margin-bottom: 4px; background: var(--surface2); }
+  .log-entry-name { font-size: 12px; font-weight: 500; line-height: 1.3; }
+  .log-entry-meta { font-size: 11px; color: var(--text2); margin-top: 2px; }
+  .log-empty { font-size: 12px; color: var(--text3); text-align: center; padding: 24px 10px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="top-bar">
+    <div>
+      <div class="app-title">WG Putzplan 🧹</div>
+      <div class="app-sub">Luis · Margaretha · Vanessa</div>
+    </div>
+    <div class="sync-bar">
+      <div class="sync-dot" id="sync-dot"></div>
+      <span id="sync-label">Verbinde…</span>
+      <button class="sync-refresh" onclick="syncFromRemote()" title="Jetzt aktualisieren">↻</button>
+    </div>
+  </div>
+
+  <div class="person-picker">
+    <label>Ich bin:</label>
+    <button class="person-btn" id="btn-Luis"       onclick="setPerson('Luis')">Luis</button>
+    <button class="person-btn" id="btn-Margaretha" onclick="setPerson('Margaretha')">Margaretha</button>
+    <button class="person-btn" id="btn-Vanessa"    onclick="setPerson('Vanessa')">Vanessa</button>
+  </div>
+
+  <div class="controls">
+    <div class="week-nav">
+      <button class="week-btn" onclick="changeWeek(-1)">←</button>
+      <span class="week-label" id="week-label">–</span>
+      <button class="week-btn" onclick="changeWeek(1)">→</button>
+    </div>
+    <div class="mode-toggle">
+      <button class="mode-btn active" id="tab-all"   onclick="setMode('all')">Einer macht alles</button>
+      <button class="mode-btn"        id="tab-areas" onclick="setMode('areas')">Nach Bereichen</button>
+    </div>
+  </div>
+
+  <div class="summary" id="summary"></div>
+  <div class="rotation-banner" id="rotation-banner"></div>
+
+  <div class="main-grid">
+    <div id="main-col"></div>
+    <div>
+      <div class="log-panel">
+        <div class="log-panel-hdr">
+          <span>Aktivitätslog</span>
+          <button class="log-clear" onclick="clearLog()">leeren</button>
+        </div>
+        <div class="log-body" id="log-body">
+          <div class="log-empty">Noch nichts erledigt.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+<script>
+// ── Firebase config ──────────────────────────────────────────
+const FB_URL = 'https://wg-putzplan-d71b0-default-rtdb.firebaseio.com/putzplan.json';
+
+// ── Task data ────────────────────────────────────────────────
+const PERSONS = ['Luis','Margaretha','Vanessa'];
+const AREAS   = ['Küche','Bad','Flur','Allgemein'];
+const AREA_CLS = {'Küche':'kueche','Bad':'bad','Flur':'flur','Allgemein':'allg'};
+const SPECIAL_FREQS = ['monthly','bimonthly','quarterly'];
+
+const TASKS = [
+  {id:'k1', area:'Küche', name:'Grundreinigung Oberflächen (Herd, Spüle & Armatur, Arbeitsplatte)', freq:'weekly', freqLabel:'Wöchentlich', comment:'Nach jeder Nutzung reinigen'},
+  {id:'k2', area:'Küche', name:'Grundreinigung Oberflächen (Fronten, Kühlschrank außen, Spülmaschine außen)', freq:'weekly', freqLabel:'Wöchentlich', comment:''},
+  {id:'k3', area:'Küche', name:'Spülmaschinen-Salz & Klarspüler nachfüllen', freq:'weekly', freqLabel:'Wöchentlich', comment:'Bei Bedarf prüfen'},
+  {id:'k4', area:'Küche', name:'Toaster reinigen', freq:'weekly', freqLabel:'Wöchentlich', comment:''},
+  {id:'k5', area:'Küche', name:'Mülleimer', freq:'weekly', freqLabel:'Wöchentlich', comment:'Inkl. Desinfizieren/auskochen'},
+  {id:'k6', area:'Küche', name:'Lappen, Geschirrtücher, Schwämme & Bürsten waschen/reinigen', freq:'weekly', freqLabel:'Wöchentlich', comment:''},
+  {id:'k7', area:'Küche', name:'Müll rausbringen', freq:'weekly', freqLabel:'Wöchentlich', comment:''},
+  {id:'k8', area:'Küche', name:'Kühlschrank innen', freq:'bimonthly', freqLabel:'2x pro Monat', comment:''},
+  {id:'k9', area:'Küche', name:'Backofen innen', freq:'monthly', freqLabel:'Monatlich', comment:'Nach jeder Nutzung reinigen'},
+  {id:'k10',area:'Küche', name:'Dunstabzugshaube – Filter reinigen', freq:'monthly', freqLabel:'Monatlich', comment:''},
+  {id:'k11',area:'Küche', name:'Schubladen & Regale innen auswischen', freq:'monthly', freqLabel:'Monatlich', comment:''},
+  {id:'k12',area:'Küche', name:'Spülmaschine – Filter reinigen', freq:'monthly', freqLabel:'Monatlich', comment:''},
+  {id:'k13',area:'Küche', name:'Wasserkocher entkalken', freq:'monthly', freqLabel:'Monatlich', comment:''},
+  {id:'b1', area:'Bad',   name:'Toilette – Becken, Rand & Sitz', freq:'weekly', freqLabel:'Wöchentlich', comment:''},
+  {id:'b2', area:'Bad',   name:'Klobürste & Gehäuse reinigen', freq:'weekly', freqLabel:'Wöchentlich', comment:''},
+  {id:'b3', area:'Bad',   name:'Waschbecken & Armatur', freq:'weekly', freqLabel:'Wöchentlich', comment:''},
+  {id:'b4', area:'Bad',   name:'Dusche & Duschwanne – Fläche, Fliesen, Ablauf & Armaturen', freq:'weekly', freqLabel:'Wöchentlich', comment:''},
+  {id:'b5', area:'Bad',   name:'Spiegel', freq:'weekly', freqLabel:'Wöchentlich', comment:''},
+  {id:'b6', area:'Bad',   name:'Kleiner Eimer leeren', freq:'weekly', freqLabel:'Wöchentlich', comment:''},
+  {id:'b7', area:'Bad',   name:'Bodenleger waschen', freq:'weekly', freqLabel:'Wöchentlich', comment:''},
+  {id:'b8', area:'Bad',   name:'Duschvorhang waschen', freq:'weekly', freqLabel:'Wöchentlich', comment:''},
+  {id:'b9', area:'Bad',   name:'Waschmaschine – Flusensieb & Gummidichtung', freq:'monthly', freqLabel:'Monatlich', comment:''},
+  {id:'b10',area:'Bad',   name:'Waschmaschine – Trommel (Reinigungsprogramm)', freq:'monthly', freqLabel:'Monatlich', comment:''},
+  {id:'f1', area:'Flur',  name:'Teppich waschen', freq:'weekly', freqLabel:'Wöchentlich', comment:''},
+  {id:'f2', area:'Flur',  name:'Ablagetische abwischen', freq:'weekly', freqLabel:'Wöchentlich', comment:''},
+  {id:'f3', area:'Flur',  name:'Spiegel', freq:'weekly', freqLabel:'Wöchentlich', comment:''},
+  {id:'a1', area:'Allgemein', name:'Böden staubsaugen (Küche, Bad, Flur inkl. Fußabtreter, Abstellkammer)', freq:'weekly', freqLabel:'2x pro Woche', comment:''},
+  {id:'a2', area:'Allgemein', name:'Böden nass wischen (Küche, Bad, Flur, Abstellkammer)', freq:'weekly', freqLabel:'Wöchentlich', comment:''},
+  {id:'a3', area:'Allgemein', name:'Staubsaugerbeutel prüfen & Filter reinigen', freq:'monthly', freqLabel:'Monatlich', comment:''},
+  {id:'a4', area:'Allgemein', name:'Türen & Türrahmen abwischen', freq:'monthly', freqLabel:'Monatlich', comment:''},
+  {id:'a5', area:'Allgemein', name:'Fenster & Fensterbänke putzen', freq:'quarterly', freqLabel:'Quartalsweise', comment:'Alle Fenster gemeinsam'},
+];
+
+// ── State ────────────────────────────────────────────────────
+let weekOffset  = 0;
+let mode        = 'all';
+let activePerson = null;
+let checks      = {};
+let log         = [];
+let isSaving    = false;
+
+// ── Week helpers ─────────────────────────────────────────────
+function getKW(d) {
+  const dt = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  dt.setUTCDate(dt.getUTCDate() + 4 - (dt.getUTCDay() || 7));
+  const y1 = new Date(Date.UTC(dt.getUTCFullYear(), 0, 1));
+  return Math.ceil((((dt - y1) / 86400000) + 1) / 7);
+}
+function weekDate(offset) { const d = new Date(); d.setDate(d.getDate() + offset * 7); return d; }
+function weekKey(offset)  { const d = weekDate(offset); return d.getFullYear() + '-W' + String(getKW(d)).padStart(2,'0'); }
+function weekLabel(offset) {
+  const kw = getKW(weekDate(offset));
+  const suffix = offset === 0 ? ' · diese Woche' : offset === -1 ? ' · letzte Woche' : offset === 1 ? ' · nächste Woche' : '';
+  return 'KW ' + kw + suffix;
+}
+function personForWeek(offset) { return PERSONS[(getKW(weekDate(offset)) - 1) % 3]; }
+function personForArea(area, offset) { return PERSONS[(getKW(weekDate(offset)) - 1 + AREAS.indexOf(area)) % 3]; }
+function specialDue(task, offset) {
+  const d = weekDate(offset), kw = getKW(d), m = d.getMonth();
+  if (task.freq === 'bimonthly') return kw % 2 === 0;
+  if (task.freq === 'monthly')   return kw === getKW(new Date(d.getFullYear(), m, 1));
+  if (task.freq === 'quarterly') return m % 3 === 0 && kw === getKW(new Date(d.getFullYear(), m, 1));
+  return false;
+}
+
+// ── Person ───────────────────────────────────────────────────
+function setPerson(name) {
+  activePerson = name;
+  localStorage.setItem('putzplan_person', name);
+  const map = { Luis: 'luis', Margaretha: 'marg', Vanessa: 'van' };
+  PERSONS.forEach(p => {
+    const btn = document.getElementById('btn-' + p);
+    btn.className = 'person-btn' + (p === name ? ' p-' + map[p] : '');
+  });
+}
+
+// ── Firebase sync ────────────────────────────────────────────
+function setSyncStatus(status, label) {
+  document.getElementById('sync-dot').className = 'sync-dot ' + status;
+  document.getElementById('sync-label').textContent = label;
+}
+
+async function syncFromRemote() {
+  setSyncStatus('loading', 'Wird geladen…');
+  try {
+    const res = await fetch(FB_URL);
+    if (!res.ok) throw new Error(res.status);
+    const data = await res.json();
+    if (data) {
+      if (data.checks) checks = data.checks;
+      if (data.log)    log    = data.log;
+    }
+    const t = new Date().toLocaleTimeString('de-DE', { hour:'2-digit', minute:'2-digit' });
+    setSyncStatus('ok', 'Synced · ' + t);
+    render();
+  } catch(e) {
+    setSyncStatus('err', 'Fehler beim Laden');
+  }
+}
+
+async function saveToRemote() {
+  if (isSaving) return;
+  isSaving = true;
+  setSyncStatus('loading', 'Wird gespeichert…');
+  try {
+    const res = await fetch(FB_URL, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ checks, log })
+    });
+    if (!res.ok) throw new Error(res.status);
+    const t = new Date().toLocaleTimeString('de-DE', { hour:'2-digit', minute:'2-digit' });
+    setSyncStatus('ok', 'Gespeichert · ' + t);
+  } catch(e) {
+    setSyncStatus('err', 'Fehler beim Speichern');
+  }
+  isSaving = false;
+}
+
+// ── Toggle ───────────────────────────────────────────────────
+function toggleCheck(taskId) {
+  const wk   = weekKey(weekOffset);
+  const task = TASKS.find(t => t.id === taskId);
+  const who  = activePerson || (mode === 'all' ? personForWeek(weekOffset) : personForArea(task.area, weekOffset));
+  if (!checks[wk]) checks[wk] = {};
+
+  if (!checks[wk][taskId]) {
+    checks[wk][taskId] = true;
+    const now = new Date();
+    log.unshift({
+      name:   task.name,
+      person: who,
+      area:   task.area,
+      time:   now.toLocaleTimeString('de-DE',   { hour:'2-digit', minute:'2-digit' }),
+      date:   now.toLocaleDateString('de-DE',   { day:'2-digit', month:'2-digit', year:'numeric' })
+    });
+    if (log.length > 80) log.pop();
+  } else {
+    checks[wk][taskId] = false;
+  }
+  render();
+  saveToRemote();
+}
+
+function clearLog() { log = []; renderLog(); saveToRemote(); }
+
+// ── Render ───────────────────────────────────────────────────
+function renderLog() {
+  const body = document.getElementById('log-body');
+  if (!log.length) { body.innerHTML = '<div class="log-empty">Noch nichts erledigt.</div>'; return; }
+  body.innerHTML = log.map(e => `
+    <div class="log-entry">
+      <div class="log-entry-name">${e.name}</div>
+      <div class="log-entry-meta">${e.person} · ${e.date} ${e.time}</div>
+    </div>`).join('');
+}
+
+function taskRow(task, wkChecks) {
+  const done = !!wkChecks[task.id];
+  return `<div class="task ${done ? 'done' : ''}" onclick="toggleCheck('${task.id}')">
+    <div class="checkbox ${done ? 'checked' : ''}"></div>
+    <div>
+      <div class="task-name">${task.name}<span class="freq-pill">${task.freqLabel}</span></div>
+      ${task.comment ? `<div class="task-comment">${task.comment}</div>` : ''}
+    </div>
+  </div>`;
+}
+
+function areaBlock(tasks, wkChecks) {
+  let html = '';
+  AREAS.forEach(area => {
+    const at = tasks.filter(t => t.area === area);
+    if (!at.length) return;
+    const person = mode === 'areas' ? ` → ${personForArea(area, weekOffset)}` : '';
+    html += `<div class="area-header area-${AREA_CLS[area]}"><span>${area}</span><span class="area-person">${person}</span></div>`;
+    at.forEach(t => { html += taskRow(t, wkChecks); });
+  });
+  return html;
+}
+
+function render() {
+  const wk       = weekKey(weekOffset);
+  const wkChecks = checks[wk] || {};
+  const weekly   = TASKS.filter(t => t.freq === 'weekly');
+  const special  = TASKS.filter(t => SPECIAL_FREQS.includes(t.freq) && specialDue(t, weekOffset));
+  const allDue   = [...weekly, ...special];
+  const total    = allDue.length;
+  const done     = allDue.filter(t => wkChecks[t.id]).length;
+  const pct      = total ? Math.round(done / total * 100) : 0;
+
+  document.getElementById('week-label').textContent = weekLabel(weekOffset);
+
+  document.getElementById('summary').innerHTML = `
+    <div class="sum-card"><div class="num">${done}/${total}</div><div class="lbl">Erledigt</div><div class="prog-track"><div class="prog-fill" style="width:${pct}%"></div></div></div>
+    <div class="sum-card"><div class="num">${total - done}</div><div class="lbl">Offen</div></div>
+    <div class="sum-card"><div class="num">${pct}%</div><div class="lbl">Fortschritt</div></div>`;
+
+  const PCOLORS = [
+    ['#e8f0fb','#1a3f8a','#2e63d4'],
+    ['#e4f5ee','#0a5233','#1a8a57'],
+    ['#fef3e2','#7c4a00','#d4830a']
+  ];
+  const rb = document.getElementById('rotation-banner');
+  if (mode === 'all') {
+    const pw = personForWeek(weekOffset);
+    rb.innerHTML = `<span style="font-size:13px;font-weight:500">Diese Woche putzt:</span>` +
+      PERSONS.map((p,i) => {
+        const active = p === pw;
+        const [bg,text,bdr] = active ? PCOLORS[i] : ['transparent','#6b6b67','rgba(0,0,0,0.1)'];
+        return `<span class="rot-chip" style="background:${bg};color:${text};border-color:${bdr}">${p}${active?' ✓':''}</span>`;
+      }).join('');
+  } else {
+    rb.innerHTML = `<span style="font-size:13px;font-weight:500">Bereiche:</span>` +
+      AREAS.map(area => {
+        const i = PERSONS.indexOf(personForArea(area, weekOffset));
+        const [bg,text,bdr] = PCOLORS[i];
+        return `<span class="rot-chip" style="background:${bg};color:${text};border-color:${bdr}">${area} → ${PERSONS[i]}</span>`;
+      }).join('');
+  }
+
+  // Special block
+  let html = `<div class="special-wrap">
+    <div class="special-hdr" onclick="toggleSpecial()">
+      <span class="special-hdr-left">Sonderaufgaben diese Woche</span>
+      <span class="special-hdr-right">${special.length} fällig</span>
+    </div>
+    <div class="special-body" id="special-body">
+      ${special.length ? areaBlock(special, wkChecks) : '<div class="special-empty">Keine Sonderaufgaben diese Woche.</div>'}
+    </div>
+  </div>`;
+
+  html += `<div class="section-group-label">Wöchentliche Aufgaben</div>`;
+  html += areaBlock(weekly, wkChecks);
+  document.getElementById('main-col').innerHTML = html;
+
+  renderLog();
+}
+
+function toggleSpecial() {
+  const b = document.getElementById('special-body');
+  b.style.display = b.style.display === 'none' ? '' : 'none';
+}
+function changeWeek(dir) { weekOffset += dir; render(); }
+function setMode(m) {
+  mode = m;
+  document.getElementById('tab-all').className   = 'mode-btn' + (m === 'all'   ? ' active' : '');
+  document.getElementById('tab-areas').className = 'mode-btn' + (m === 'areas' ? ' active' : '');
+  render();
+}
+
+// ── Init ─────────────────────────────────────────────────────
+const saved = localStorage.getItem('putzplan_person');
+if (saved) setPerson(saved);
+render();
+syncFromRemote();
+setInterval(syncFromRemote, 60000);
+</script>
+</body>
+</html>
